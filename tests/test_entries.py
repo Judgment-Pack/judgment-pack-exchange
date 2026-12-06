@@ -4173,6 +4173,31 @@ class Scans(unittest.TestCase):
             (base / "a.md").write_text("[ok](b.md) [no](missing.md) [web](https://example.org/x)\n```\n[skip](nothing.md)\n```\n")
             (base / "b.md").write_text("x\n")
             self.assertEqual(len(link_problems(base)), 1)
+            def test_the_scan_reports_a_hit_by_file_and_shape(self):
+        import tempfile
+
+        # The samples are built with _join, as above, so this repository's own scan never matches this source.
+        credential = _join("AK", "IA", "A" * 16)
+        local_path = _join("/ho", "me/someone")
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            (base / "notes").mkdir()
+            (base / "notes" / "credential.txt").write_text(f"key: {credential}\n")
+            (base / "notes" / "location.txt").write_text(f"see {local_path}/work\n")
+            (base / "notes" / "clean.txt").write_text("nothing to report\n")
+            # The same shapes inside a skipped directory are not reported (SKIPPED_DIRS).
+            for skipped in (".spec", ".venv"):
+                (base / skipped / "lib").mkdir(parents=True)
+                (base / skipped / "lib" / "leak.txt").write_text(f"{credential} {local_path}\n")
+            self.assertEqual(
+                scan_problems(base),
+                [
+                    "notes/credential.txt: holds an AWS access key id",
+                    "notes/location.txt: holds a local home path",
+                ],
+            )
+
+
 
 
 if __name__ == "__main__":
